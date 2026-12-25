@@ -674,7 +674,7 @@
                     <Border Background="#F2FAF6" CornerRadius="8" Padding="9,6" HorizontalAlignment="Left">
                         <TextBlock Text="数据默认不在 C 盘" FontSize="11.5" Foreground="#1F8A63"/>
                     </Border>
-                    <TextBlock x:Name="SidebarVersionText" Text="小豆 v2.2.3" FontSize="11.5" Foreground="#93A0B6" Margin="1,8,0,0"/>
+                    <TextBlock x:Name="SidebarVersionText" Text="小豆 v2.2.4" FontSize="11.5" Foreground="#93A0B6" Margin="1,8,0,0"/>
                 </StackPanel>
             </Grid>
         </Border>

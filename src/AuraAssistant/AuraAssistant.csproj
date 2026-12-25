@@ -14,9 +14,9 @@
     <ApplicationIcon>Assets/app.ico</ApplicationIcon>
     <AssemblyName>AuraAssistant</AssemblyName>
     <RootNamespace>AuraAssistant</RootNamespace>
-    <Version>2.2.3</Version>
-    <FileVersion>2.2.3.0</FileVersion>
-    <InformationalVersion>2.2.3</InformationalVersion>
+    <Version>2.2.4</Version>
+    <FileVersion>2.2.4.0</FileVersion>
+    <InformationalVersion>2.2.4</InformationalVersion>
     <Product>小豆 · 灵动岛语音助手</Product>
     <Company>AuraAssistant</Company>
     <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>

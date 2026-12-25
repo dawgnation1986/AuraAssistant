@@ -320,12 +320,12 @@ public partial class MainWindow : Window, IIslandView
             int outW = (int)Math.Round(RootWidth), outH = (int)Math.Round(RootHeight);
             var dpi = VisualTreeHelper.GetDpi(Root);
             var origin = Root.PointToScreen(new Point(0, 0));
-            int pxX = Math.Max(0, (int)Math.Round(origin.X));
-            int pxY = Math.Max(0, (int)Math.Round(origin.Y));
+            int pxX = (int)Math.Round(origin.X);
+            int pxY = (int)Math.Round(origin.Y);
             int pxW = Math.Max(8, (int)Math.Round(outW * dpi.DpiScaleX));
             int pxH = Math.Max(8, (int)Math.Round(outH * dpi.DpiScaleY));
             int pillX = (int)Math.Round((RootWidth - _pillW) * 0.5);
-            int pillY = (int)Math.Round(GlassInset);
+            int pillY = (int)Math.Round(PillTopOffset);
             int pillW = Math.Max(8, (int)Math.Round(_pillW));
             int pillH = Math.Max(8, (int)Math.Round(_pillH));
             // 外扩 22 DIP 覆盖外圈彩色光晕（18）+投影（14），保证玻璃不会采到自己的倒影
@@ -423,10 +423,14 @@ public partial class MainWindow : Window, IIslandView
         }
         double w = widthOverride ?? RootWidth;
         Left = Math.Round(sx + (sw - w) / 2.0);
-        // 顶部贴近屏幕上沿，留 0 DIP；胶囊本身还有 16 的玻璃留边
-        Top = hwnd != IntPtr.Zero && Win32.TryGetMonitorBounds(hwnd, out var mb2) ? mb2.Top / dpi.DpiScaleY : 0;
+        // 顶部直接贴屏幕上沿（胶囊本体 y=0，光晕超出屏幕部分自然裁掉）
+        Top = hwnd != IntPtr.Zero && Win32.TryGetMonitorBounds(hwnd, out var mb2) ? mb2.Top / dpi.DpiScaleY - PillTopOffset : -PillTopOffset;
     }
 
+    private bool _expandedAdjusted;
+    private double _compactReturnLeft, _compactReturnTop;
+
+    /// <summary>按“胶囊本体”而不是整个透明画布限制拖动范围：胶囊可以真正贴到屏幕任意一边，透明留边允许伸出屏幕。</summary>
     private (double left, double top) ClampToVirtualScreen(double left, double top)
     {
         var dpi = VisualTreeHelper.GetDpi(this);
@@ -435,11 +439,45 @@ public partial class MainWindow : Window, IIslandView
         double vt = vb.Top / dpi.DpiScaleY;
         double vw = (vb.Right - vb.Left) / dpi.DpiScaleX;
         double vh = (vb.Bottom - vb.Top) / dpi.DpiScaleY;
-        double w = ActualWidth > 0 ? ActualWidth : RootWidth;
-        double h = ActualHeight > 0 ? ActualHeight : RootHeight;
-        double maxL = vl + Math.Max(0, vw - w);
-        double maxT = vt + Math.Max(0, vh - h);
-        return (Math.Clamp(left, vl, Math.Max(vl, maxL)), Math.Clamp(top, vt, Math.Max(vt, maxT)));
+        double w = _pillW > 0 ? _pillW : CompactWidth;
+        double h = _pillH > 0 ? _pillH : CompactHeight;
+        double px = (RootWidth - w) * 0.5;
+        double py = PillTopOffset;
+        double minL = vl - px;
+        double maxL = vl + vw - px - w;
+        double minT = vt - py;
+        double maxT = vt + vh - py - h;
+        return (Math.Clamp(left, Math.Min(minL, maxL), Math.Max(minL, maxL)),
+                Math.Clamp(top, Math.Min(minT, maxT), Math.Max(minT, maxT)));
+    }
+
+    /// <summary>展开成大面板时若窗口有一部分在屏幕外，自动把窗口挪回屏幕内，保证 640 宽的面板完整可见；收起时还原用户拖动的位置。</summary>
+    private void EnsureExpandedPanelFits(double width, double height)
+    {
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var vb = Win32.GetVirtualScreenBoundsPhysical();
+        double vl = vb.Left / dpi.DpiScaleX;
+        double vt = vb.Top / dpi.DpiScaleY;
+        double vw = (vb.Right - vb.Left) / dpi.DpiScaleX;
+        double vh = (vb.Bottom - vb.Top) / dpi.DpiScaleY;
+        double px = (RootWidth - width) * 0.5;
+        double minL = vl - px;
+        double maxL = vl + vw - px - width;
+        double minT = vt - PillTopOffset;
+        double maxT = vt + vh - PillTopOffset - height;
+        double targetL = Math.Clamp(Left, Math.Min(minL, maxL), Math.Max(minL, maxL));
+        double targetT = Math.Clamp(Top, Math.Min(minT, maxT), Math.Max(minT, maxT));
+        if (Math.Abs(targetL - Left) > 0.5 || Math.Abs(targetT - Top) > 0.5)
+        {
+            if (!_expandedAdjusted)
+            {
+                _compactReturnLeft = Left;
+                _compactReturnTop = Top;
+                _expandedAdjusted = true;
+            }
+            Left = targetL;
+            Top = targetT;
+        }
     }
 
     private Point CursorScreenDip(MouseEventArgs e)
@@ -488,6 +526,7 @@ public partial class MainWindow : Window, IIslandView
         _manualPlacement = true;
         _manualLeft = Left;
         _manualTop = Top;
+        _expandedAdjusted = false;
         PlacementChanged?.Invoke(Left, Top, "manual");
     }
 
@@ -932,6 +971,21 @@ public partial class MainWindow : Window, IIslandView
         }
         double dw = Math.Abs(_pillW - width), dh = Math.Abs(_pillH - height), dr = Math.Abs(_pillRadius - clampedR);
         if (dw < 0.35 && dh < 0.35 && dr < 0.25) return;
+
+        if (_animStart == DateTime.MinValue)
+        {
+            if (width > 320)
+            {
+                EnsureExpandedPanelFits(width, height);
+            }
+            else if (_expandedAdjusted)
+            {
+                // 回到小胶囊：还原用户拖动到的屏幕边缘位置
+                Left = _compactReturnLeft;
+                Top = _compactReturnTop;
+                _expandedAdjusted = false;
+            }
+        }
 
         // 只在“收起 → 展开”时采样：此时旧胶囊很小，新展开区域采到的是真实桌面（仅小块旧胶囊被重建）。
         // 大面板展开期间不再重新采样（见 OnGlassTick），避免把整块背景重建为纯渐变、丢失水感模糊纹理；收起动画也无需截屏。

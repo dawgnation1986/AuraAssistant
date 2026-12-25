@@ -66,7 +66,7 @@ public sealed class GlassBackdropSampler : IDisposable
             }
             else
             {
-                _physG!.CopyFromScreen(screenX, screenY, 0, 0, new Drawing.Size(physW, physH), Drawing.CopyPixelOperation.SourceCopy);
+                _physicalG_CopyWithClipping(screenX, screenY, physW, physH);
                 _flatG!.InterpolationMode = Drawing2D.InterpolationMode.HighQualityBilinear;
                 _flatG.PixelOffsetMode = Drawing2D.PixelOffsetMode.HighQuality;
                 _flatG.DrawImage(_physBmp!, new Drawing.Rectangle(0, 0, outW, outH), new Drawing.Rectangle(0, 0, physW, physH), Drawing.GraphicsUnit.Pixel);
@@ -86,6 +86,22 @@ public sealed class GlassBackdropSampler : IDisposable
             return null;
         }
     }
+
+    private void _physicalG_CopyWithClipping(int screenX, int screenY, int physW, int physH)
+    {
+        // 允许透明画布伸出屏幕（拖动胶囊贴边时窗口 Left/Top 会为负）：只抓屏内交集，屏外部分用柔和底色填充，
+        // 胶囊本体始终在屏内，所以它背后的采样完全准确。
+        var vb = Win32.GetVirtualScreenBoundsPhysical();
+        int l = Math.Max(screenX, vb.Left), t = Math.Max(screenY, vb.Top);
+        int r = Math.Min(screenX + physW, vb.Right), b = Math.Min(screenY + physH, vb.Bottom);
+        _physG!.Clear(_pinBg);
+        if (r > l && b > t)
+        {
+            _physG.CopyFromScreen(l, t, l - screenX, t - screenY, new Drawing.Size(r - l, b - t), Drawing.CopyPixelOperation.SourceCopy);
+        }
+    }
+
+    private readonly Drawing.Color _pinBg = Drawing.Color.FromArgb(255, 244, 247, 252);
 
     private void EnsureBuffers(int physW, int physH, int outW, int outH)
     {
