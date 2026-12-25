@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>12.0</LangVersion>
+    <RootNamespace>AuraAssistant.Core</RootNamespace>
+    <AssemblyName>AuraAssistant.Core</AssemblyName>
+    <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Resources/pinyin_ppinyin.txt" LogicalName="AuraAssistant.Core.Resources.pinyin_ppinyin.txt" />
+  </ItemGroup>
+
+</Project>

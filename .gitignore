@@ -1,0 +1,15 @@
+# 构建产物与本地缓存（禁止入库）
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# 发布包、本地模型、运行数据与日志
+artifacts/
+dist/
+models/
+data/
+*.zip
+*.sha256
+*.log
